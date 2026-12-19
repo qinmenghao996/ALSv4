@@ -12,6 +12,7 @@
 #include "Components/ALSDebugComponent.h"
 
 #include "Kismet/KismetMathLibrary.h"
+#include "ALSFirstPersonView.h"
 
 
 const FName NAME_CameraBehavior(TEXT("CameraBehavior"));
@@ -86,6 +87,14 @@ void AALSPlayerCameraManager::UpdateViewTargetInternal(FTViewTarget& OutVT, floa
 	// 虚幻引擎默认会调用角色的 CalcCamera 来计算视角。
 	// 这里我们进行了拦截。
 
+	// 每次先清除上一帧的第一人称投影覆盖。负数近裁剪距离表示沿用引擎默认值。
+	OutVT.POV.bUseFirstPersonParameters = false;
+	OutVT.POV.PerspectiveNearClipPlane = -1.f;
+	// 观察目标切换时释放上一角色的临时网格及隐藏记录。
+	if (FirstPersonView && OutVT.Target != ControlledCharacter)
+	{
+		FirstPersonView.Reset();
+	}
 	if (OutVT.Target)
 	{
 		FVector OutLocation;
@@ -102,6 +111,27 @@ void AALSPlayerCameraManager::UpdateViewTargetInternal(FTViewTarget& OutVT, floa
 				OutVT.POV.Location = OutLocation;
 				OutVT.POV.Rotation = OutRotation;
 				OutVT.POV.FOV = OutFOV;
+				// 此处已得到 ALS 混合后的世界视点。保留原有 CameraBehavior 曲线与碰撞处理，
+				// 再按第一人称权重和调试视角覆盖量决定是否创建本地显示副本。
+				AALSCharacter* Character = Cast<AALSCharacter>(ControlledCharacter);
+				const float Weight = GetCameraBehaviorParam(NAME_Weight_FirstPerson)
+					* (1.f - GetCameraBehaviorParam(NAME_Override_Debug));
+				if (Character && OutVT.Target == Character && Character->IsLocallyControlled()
+					&& FALSFirstPersonView::ShouldUse(*Character, Weight))
+				{
+					// 只在首次进入或角色改变时创建。持续复用实例，才能保留抬枪计时和手指姿势。
+					if (!FirstPersonView || FirstPersonView->Character != Character)
+					{
+						FirstPersonView = MakeShared<FALSFirstPersonView>(*Character);
+					}
+					// 按引用修改本帧 POV，同时更新显示枪械与双臂。实际角色的握枪挂点保持原样。
+					FirstPersonView->Update(OutVT.POV, Weight, DeltaTime);
+				}
+				else
+				{
+					// 低于阈值、关闭开关或换到不支持的道具时，析构函数恢复原身体与武器。
+					FirstPersonView.Reset();
+				}
 			}
 			else
 			{
@@ -262,4 +292,11 @@ bool AALSPlayerCameraManager::CustomCameraBehavior(float DeltaTime, FVector& Loc
 	FOV = FMath::Lerp(TPFOV, FPFOV, GetCameraBehaviorParam(NAME_Weight_FirstPerson));
 
 	return true;
+}
+
+void AALSPlayerCameraManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// 在父类结束相机生命周期前，先还原源网格动画刷新策略并移除本实例的隐藏项。
+	FirstPersonView.Reset();
+	Super::EndPlay(EndPlayReason);
 }

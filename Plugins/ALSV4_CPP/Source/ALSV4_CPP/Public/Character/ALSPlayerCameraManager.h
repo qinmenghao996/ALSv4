@@ -98,6 +98,11 @@ protected:
 	FVector DebugViewOffset;
 
 private:
+	// 相机管理器持有本地第一人称显示状态。最后一个共享引用释放时析构并恢复角色可见性。
+	TSharedPtr<struct FALSFirstPersonView> FirstPersonView;
+	// 关卡结束也要走清理路径，不能只依赖玩家主动切回第三人称。
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	/** 用于在屏幕上绘制调试信息的组件缓存 */
 	UPROPERTY()
 	TObjectPtr<UALSDebugComponent> ALSDebugComponent = nullptr;
