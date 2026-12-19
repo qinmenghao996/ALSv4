@@ -1,0 +1,31 @@
+# Unreal Engine generated files
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.PackageVersionCounter
+/Content/Developers/
+/Content/Collections/
+Config/User*.ini
+
+# IDE and OS files
+.DS_Store
+._*
+.idea/
+.vs/
+.vscode/
+*.xcworkspace/
+*.xcodeproj/
+*.sln
+*.suo
+*.VC.db
+*.code-workspace
+
+# Local reference media and exports outside the UE project
+/Images/
+/blender_backups/
+/rodin_input/
+/rodin_output/
+/rodin_refs/
+/notes/
+/GEMINI.md
